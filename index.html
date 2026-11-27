@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233454D1'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='Arial'%3ET%3C/text%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="bqe-board.js"></script>
+<title>Weekly Support Trends</title>
+<style>
+  :root {
+    --bg: #F5F6F9;
+    --surface: #FFFFFF;
+    --surface-alt: #ECEFF5;
+    --border: #DDE1EA;
+    --ink: #16213E;
+    --ink-2: #47517A;
+    --ink-3: #8890AC;
+    --accent: #3454D1;
+    --accent-soft: #E7EBFB;
+    --good: #1E8A5F;
+    --good-soft: #E4F5EC;
+    --warning: #B8801E;
+    --warning-soft: #FBF1DE;
+    --critical: #C23B3B;
+    --critical-soft: #FBE7E4;
+    --seg-main: #3454D1;
+    --seg-premium: #1E8A8A;
+    --seg-low: #7A4FA0;
+    --shadow: 0 1px 2px rgba(22,33,62,0.06), 0 6px 16px rgba(22,33,62,0.06);
+    --serif: Georgia, "Iowan Old Style", "Source Serif 4", "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0C1220; --surface: #131A2B; --surface-alt: #1B2438; --border: #29334A;
+      --ink: #E9ECF6; --ink-2: #B0B7D1; --ink-3: #7C86A3;
+      --accent: #7C93F5; --accent-soft: #1E2748;
+      --good: #4FC090; --good-soft: #123024;
+      --warning: #E3AC49; --warning-soft: #34240A;
+      --critical: #E2685A; --critical-soft: #38201B;
+      --seg-main: #7C93F5; --seg-premium: #4FBEBE; --seg-low: #B98CDB;
+      --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 6px 20px rgba(0,0,0,0.3); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0C1220; --surface: #131A2B; --surface-alt: #1B2438; --border: #29334A;
+    --ink: #E9ECF6; --ink-2: #B0B7D1; --ink-3: #7C86A3;
+    --accent: #7C93F5; --accent-soft: #1E2748;
+    --good: #4FC090; --good-soft: #123024;
+    --warning: #E3AC49; --warning-soft: #34240A;
+    --critical: #E2685A; --critical-soft: #38201B;
+    --seg-main: #7C93F5; --seg-premium: #4FBEBE; --seg-low: #B98CDB;
+    --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 6px 20px rgba(0,0,0,0.3); color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #F5F6F9; --surface: #FFFFFF; --surface-alt: #ECEFF5; --border: #DDE1EA;
+    --ink: #16213E; --ink-2: #47517A; --ink-3: #8890AC;
+    --accent: #3454D1; --accent-soft: #E7EBFB;
+    --good: #1E8A5F; --good-soft: #E4F5EC;
+    --warning: #B8801E; --warning-soft: #FBF1DE;
+    --critical: #C23B3B; --critical-soft: #FBE7E4;
+    --seg-main: #3454D1; --seg-premium: #1E8A8A; --seg-low: #7A4FA0;
+    --shadow: 0 1px 2px rgba(22,33,62,0.06), 0 6px 16px rgba(22,33,62,0.06);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); }
+  .dash { font-family: var(--sans); background: var(--bg); color: var(--ink); min-height: 100%; padding: 32px 20px 80px; }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+
+  .masthead { display: flex; flex-direction: column; gap: 6px; }
+  .back-link { font-size: 12px; }
+  .back-link a { color: var(--ink-3); text-decoration: none; }
+  .back-link a:hover { color: var(--accent); text-decoration: underline; }
+  .eyebrow { font: 600 11px/1 var(--sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
+  h1 { font: 400 34px/1.15 var(--serif); margin: 2px 0 0; color: var(--ink); text-wrap: balance; }
+  .scope-line { font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+  .scope-line b { color: var(--ink); font-weight: 600; }
+  .snapshot-tag {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+    font-size: 12px; color: var(--ink-3); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 10px 4px 8px; width: fit-content;
+  }
+  .snapshot-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); flex: none; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+    cursor: pointer; text-align: left; font-family: var(--sans); width: 100%; margin: 0;
+    appearance: none; -webkit-appearance: none; color: inherit;
+  }
+  .kpi:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+  .kpi:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .kpi.critical { border-color: color-mix(in srgb, var(--critical) 35%, var(--border)); }
+  .kpi.active { border-color: var(--accent); background: var(--accent-soft); }
+  .kpi-label { font-size: 11px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .kpi-value { font: 400 26px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+  .kpi-value.crit { color: var(--critical); }
+  .kpi-sub { font-size: 12px; color: var(--ink-2); }
+
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .section-title { font: 400 19px/1.2 var(--serif); margin: 0; }
+  .section-note { font-size: 12.5px; color: var(--ink-3); }
+  .hero-title { font: 400 24px/1.2 var(--serif); margin: 0; }
+
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; box-shadow: var(--shadow); }
+  .bar-row { display: grid; grid-template-columns: 190px 1fr 150px; align-items: center; gap: 14px; padding: 9px 0; cursor: default; }
+  .bar-row + .bar-row { border-top: 1px solid var(--border); }
+  .bar-label { font-size: 13.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .bar-track { position: relative; height: 10px; background: var(--surface-alt); border-radius: 6px; overflow: hidden; }
+  .bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+  .bar-figs { text-align: right; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar-figs b { color: var(--ink); font-size: 14px; }
+  .bar-row.clickable { cursor: pointer; }
+  .bar-row.clickable:hover .bar-label { color: var(--accent); }
+  .bar-chevron { display: inline-block; width: 9px; flex: none; color: var(--ink-3); font-size: 10px; transition: transform 0.15s ease; }
+  .bar-chevron.open { transform: rotate(90deg); }
+  .ticket-drilldown { padding: 6px 4px 16px 26px; display: flex; flex-direction: column; gap: 2px; }
+  .ticket-item { padding: 8px 0; border-top: 1px solid var(--border); font-size: 12.5px; }
+  .ticket-item:first-child { border-top: none; padding-top: 4px; }
+  .ticket-item-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ticket-item-head a { color: var(--accent); font-weight: 700; text-decoration: none; }
+  .ticket-item-head a:hover { text-decoration: underline; }
+  .ticket-item-status { font-size: 11.5px; color: var(--ink-3); }
+  .ticket-item-subject { color: var(--ink); margin-top: 2px; }
+  .ticket-item-meta { color: var(--ink-2); font-size: 11.5px; margin-top: 2px; }
+  .ticket-item-snippet { color: var(--ink-3); font-size: 11.5px; margin-top: 3px; font-style: italic; }
+  .ticket-item.reviewed { opacity: 0.55; }
+  .ticket-item.reviewed .ticket-item-subject { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .ticket-item-review { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .review-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); cursor: pointer; user-select: none; }
+  .review-toggle input { cursor: pointer; }
+  .review-note-input {
+    flex: 1; min-width: 140px; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px; font-family: var(--sans);
+  }
+  .recheck-toggle { color: var(--warning); font-weight: 600; }
+  .table-recheck { margin-top: 4px; }
+  .review-history { margin-top: 5px; font-size: 11.5px; color: var(--ink-3); width: 100%; }
+  .review-history summary { cursor: pointer; color: var(--ink-2); }
+  .review-history-item { padding: 3px 0; border-top: 1px solid var(--border); }
+  .review-history-item:first-child { border-top: none; }
+  .review-history-date { font-weight: 600; color: var(--ink-2); margin-right: 6px; }
+  table.data-table tbody tr.reviewed { opacity: 0.55; }
+  table.data-table tbody tr.reviewed .subject-cell { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .table-note-input {
+    width: 100%; border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 6px; padding: 3px 7px; font-size: 12px; font-family: var(--sans);
+  }
+  .kpi-drilldown { margin-top: -8px; }
+
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill-toggle {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+    border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    font-family: var(--sans);
+  }
+  .pill-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .search-input {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 7px 14px; font-size: 12.5px; font-family: var(--sans); min-width: 220px;
+  }
+  .filter-label { font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+
+  .chip { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-decoration: none; }
+  .chip-noreply { background: color-mix(in srgb, var(--critical) 15%, transparent); color: var(--critical); }
+  .chip-awaiting { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
+  .chip-backforth { background: color-mix(in srgb, var(--seg-low) 18%, transparent); color: var(--seg-low); }
+  .chip-gal { background: color-mix(in srgb, var(--seg-premium) 18%, transparent); color: var(--seg-premium); }
+  .chip-es { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+  a.chip:hover { text-decoration: underline; }
+  .chip-offhours { background: color-mix(in srgb, var(--ink-3) 20%, transparent); color: var(--ink-2); }
+
+  .empty-state { padding: 40px 20px; text-align: center; color: var(--ink-3); font-size: 13.5px; }
+  .panel-empty { font-size: 12.5px; color: var(--ink-3); padding: 8px 0; }
+
+  .suggestion-item { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); }
+  .suggestion-item:first-child { border-top: none; padding-top: 2px; }
+  .suggestion-check {
+    flex: none; width: 20px; height: 20px; border: 1.5px solid var(--border); border-radius: 5px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; margin-top: 1px;
+    background: var(--surface); color: transparent; font-size: 13px; font-weight: 700;
+  }
+  .suggestion-check:hover { border-color: var(--accent); }
+  .suggestion-check.done { background: var(--good); border-color: var(--good); color: #fff; }
+  .suggestion-body { flex: 1; min-width: 0; }
+  .suggestion-text { font-size: 13.5px; color: var(--ink); line-height: 1.5; }
+  .suggestion-text b { font-weight: 700; }
+  .suggestion-text a { color: var(--accent); font-weight: 700; text-decoration: none; }
+  .suggestion-text a:hover { text-decoration: underline; }
+  .suggestion-meta { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .suggestion-restore {
+    flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent); background: none; border: none;
+    cursor: pointer; font-family: var(--sans); padding: 2px 0; margin-top: 2px;
+  }
+  .suggestion-restore:hover { text-decoration: underline; }
+
+  .trend-legend { display: flex; gap: 16px; margin-bottom: 10px; font-size: 12.5px; color: var(--ink-2); flex-wrap: wrap; }
+  .trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .trend-legend .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .trend-svg-wrap { width: 100%; overflow-x: auto; }
+  .trend-svg { width: 100%; min-width: 640px; height: auto; display: block; }
+  .trend-axis-label { font: 500 10.5px var(--sans); fill: var(--ink-3); }
+  .trend-gridline { stroke: var(--border); stroke-width: 1; }
+
+  .breakdown-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .breakdown-grid { grid-template-columns: 1fr; } }
+
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table thead th {
+    position: sticky; top: 0; background: var(--surface); text-align: left; font-size: 11px;
+    letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-3); font-weight: 700;
+    padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap;
+  }
+  table.data-table thead th:not([data-key]) { cursor: default; }
+  table.data-table thead th .arrow { opacity: 0.25; margin-left: 4px; }
+  table.data-table thead th.sorted .arrow { opacity: 1; color: var(--accent); }
+  table.data-table tbody td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.data-table tbody tr:hover { background: var(--surface-alt); }
+  table.data-table a { color: var(--accent); font-weight: 700; text-decoration: none; }
+  table.data-table a:hover { text-decoration: underline; }
+  .table-wrap { overflow-x: auto; }
+  .subject-cell { max-width: 320px; }
+  .flags-cell { display: flex; gap: 4px; flex-wrap: wrap; }
+
+  .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink-2); }
+  .pager button { border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 5px 12px; cursor: pointer; font-family: var(--sans); }
+  .pager button:disabled { opacity: 0.4; cursor: default; }
+
+  .agent-toolbar { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .copy-btn { border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 6px; padding: 5px 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: var(--sans); }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .copy-btn.copied { border-color: var(--good); color: var(--good); }
+
+  .checkin-status { font-size: 11.5px; margin-top: 6px; }
+  .checkin-status-done { color: var(--good); font-weight: 600; }
+
+  details.panel summary { cursor: pointer; font: 400 15px/1.2 var(--serif); list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  details.panel summary::-webkit-details-marker { display: none; }
+  details.panel summary::after { content: "+"; font-family: var(--sans); font-size: 18px; color: var(--ink-3); }
+  details.panel[open] summary::after { content: "\2212"; }
+  .method-body { margin-top: 14px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; font-size: 13px; color: var(--ink-2); line-height: 1.55; }
+  @media (max-width: 760px) { .method-body { grid-template-columns: 1fr; } }
+  .method-body h4 { font: 700 12px var(--sans); letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 6px; }
+  .method-body ul { margin: 0; padding-left: 18px; }
+  .method-body li { margin-bottom: 5px; }
+  .method-body code { background: var(--surface-alt); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+  .method-full { grid-column: 1 / -1; }
+  .method-lede { margin: 0; }
+
+  footer.foot { text-align: center; font-size: 11.5px; color: var(--ink-3); padding-top: 4px; }
+
+
+  .kpi-sub .up-good, .delta.good { color: var(--good); }
+  .kpi-sub .up-bad, .delta.bad { color: var(--critical); }
+  .delta { display: block; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+  .kpi-group-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; margin: 0 0 -6px; }
+  .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .control-row + .control-row { margin-top: 10px; }
+  .select-input {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-family: var(--sans);
+  }
+  .pill-toggle .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .trend-svg text { font-family: var(--sans); }
+  .trend-prov { fill: color-mix(in srgb, var(--warning) 9%, transparent); }
+  .trend-legend[hidden] { display: none; }
+  .trend-legend svg { flex: none; }
+  .trend-prov-label { font: 600 10px var(--sans); fill: var(--warning); }
+  .trend-readout { font-size: 12.5px; color: var(--ink-2); min-height: 18px; margin-top: 6px; }
+  .trend-readout b { color: var(--ink); }
+  table.data-table { color: var(--ink); font-family: var(--sans); }
+  table.data-table tbody td:first-child { white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.data-table thead th.num { text-align: right; }
+  tr.prov td { background: color-mix(in srgb, var(--warning) 6%, transparent); }
+  .prov-tag { font-size: 10px; font-weight: 700; color: var(--warning); margin-left: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .chip-newsite { background: color-mix(in srgb, var(--seg-low) 18%, transparent); color: var(--seg-low); }
+  .chip-yodlee { background: color-mix(in srgb, var(--critical) 15%, transparent); color: var(--critical); }
+  .chip-status { background: color-mix(in srgb, var(--ink-3) 18%, transparent); color: var(--ink-2); }
+  .chip-solved { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .mini-stat { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-alt); }
+  .mini-stat .v { font: 400 22px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+  .mini-stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-3); font-weight: 600; }
+  .mini-stat .s { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
+  .lede { font-size: 13.5px; color: var(--ink-2); line-height: 1.55; margin: 0 0 14px; }
+  .lede b { color: var(--ink); }
+  @media (max-width: 640px) { .search-input { min-width: 0; width: 100%; } }
+  @media (prefers-reduced-motion: no-preference) { .bar-fill { transition: width 0.5s ease; } }
+
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); }
+  .topbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); max-width: 1240px; margin: 0 auto; padding: 14px 16px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .viewers { display: inline-flex; gap: 4px; }
+  .viewer-dot { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-alt); border: 1px solid var(--border); font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+  .viewer-dot.me { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .top-btn { border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .top-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .signin { max-width: 440px; margin: 12vh auto 0; padding: 0 16px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .signin h1 { font-family: Georgia, "Times New Roman", serif; font-size: 30px; margin: 0; font-weight: 600; }
+  .signin p { color: var(--ink-2); margin: 0; }
+  .signin .msg { color: var(--critical); font-size: 13px; }
+  .primary-btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+</style>
+
+</head>
+<body>
+<div class="topbar" id="topbar" hidden>
+  <span class="viewers" id="viewers"></span>
+  <span id="viewerName"></span>
+  <button type="button" class="top-btn" id="themeBtn">Theme</button>
+  <button type="button" class="top-btn" id="signOutBtn">Sign out</button>
+</div>
+<div class="signin" id="signin" hidden>
+  <h1>Weekly Support Trends</h1>
+  <p>Weekly support KPIs by origin, CSAT, L3 escalations and the Yodlee resolution rock.</p>
+  <button type="button" class="primary-btn" id="signInBtn">Sign in with RingCentral</button>
+  <div class="msg" id="signinMsg"></div>
+</div>
+<div id="board" hidden>
+<div class="dash">
+  <div class="wrap">
+
+    <div class="masthead">
+      <div class="back-link"><a href="https://bqe-support.github.io/boards/">&larr; All boards</a></div>
+      <div class="eyebrow">Support Operations &middot; Weekly</div>
+      <h1>Weekly Support Trends</h1>
+      <div class="scope-line">
+        Week-by-week FCR, reopens, escalations, resolution speed and reply time by ticket origin
+        (<b>Phone</b>, <b>Email</b>, <b>Webform</b>), plus the <b>Yodlee</b> ticket backlog &middot; Sun&ndash;Sat weeks, tickets created in 2026
+      </div>
+      <div class="snapshot-tag"><span class="snapshot-dot"></span>Data as of <span id="genDate">&mdash;</span> &middot; refreshed daily &middot; latest <span id="provCount"></span> weeks are provisional</div>
+    </div>
+
+    <details class="panel" id="suggestionsDetails">
+      <summary>
+        <span class="section-title">Where to Focus</span>
+        <span class="section-note" id="suggestionsCount" style="font-family:var(--sans); font-weight:400;"></span>
+      </summary>
+      <div style="margin-top:14px;">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+          <button class="pill-toggle" id="suggestionsViewToggle" aria-pressed="false">Show completed</button>
+        </div>
+        <div id="suggestionsPanel"></div>
+      </div>
+    </details>
+
+    <div class="kpi-group-label" id="kpiCaption">Latest mature week</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div id="trendSection">
+      <div class="section-head">
+        <h2 class="hero-title">Week by week</h2>
+        <span class="section-note">Pick one or more metrics and the origins to compare &middot; two kinds of unit can share the chart (left and right axis) &middot; shaded weeks are provisional (younger than 12 days, so resolution metrics still look better than they will)</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <div class="control-row" id="metricPills"></div>
+        <div class="control-row">
+          <span class="filter-label">Origins</span>
+          <span id="seriesPills" class="control-row"></span>
+          <span class="filter-label" style="margin-left:8px;">Range</span>
+          <span id="rangePills" class="control-row"></span>
+          <span class="filter-label" style="margin-left:8px;">Team</span>
+          <select class="select-input" id="groupSelect"></select>
+          <button class="pill-toggle" id="galToggle" aria-pressed="false" title="Leave out tickets waiting on the dev team (GAL)">Exclude GAL tickets</button>
+        </div>
+        <div class="trend-legend" id="trendLegend" style="margin-top:14px;"></div>
+        <div class="trend-svg-wrap"><svg class="trend-svg" id="trendSvg" viewBox="0 0 960 320"></svg></div>
+        <div class="trend-readout" id="trendReadout">Hover a week for its values.</div>
+      </div>
+    </div>
+
+    <div id="weekTableSection">
+      <div class="section-head">
+        <h2 class="section-title">Weekly scorecard</h2>
+        <span class="section-note">Newest first &middot; small figures show the change from the week before &middot; uses the Team and GAL filters above</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <div class="control-row" id="tableOriginPills"></div>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table class="data-table" id="weekTable">
+            <thead><tr>
+              <th>Week of</th><th class="num">Tickets</th><th class="num">Resolved</th><th class="num">FCR</th><th class="num">One-touch</th><th class="num">First-agent</th><th class="num">CSAT</th><th class="num">Reopened</th>
+              <th class="num">Escalated</th><th class="num">Median resolution</th><th class="num">Time to first solve</th>
+              <th class="num">First reply</th><th class="num">Replied &le;4h</th><th class="num">Solved &le;24h</th><th class="num">L3 esc. %</th><th class="num">L3 hrs/ticket</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager"><button id="weekShowAll" class="pill-toggle" aria-pressed="false">Show all weeks</button></div>
+      </div>
+    </div>
+
+    <div id="backlogSection">
+      <div class="section-head">
+        <h2 class="section-title">Backlog at week end</h2>
+        <span class="section-note">Unsolved at Saturday 23:59 &middot; support backlog leaves out GAL / With Development tickets (waiting on a product fix) &middot; uses the Team and GAL filters and the scorecard origin choice</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <div class="table-wrap">
+          <table class="data-table" id="backlogTable">
+            <thead><tr>
+              <th>Week ending</th><th class="num">Support backlog</th><th class="num">Older than 7 days</th><th class="num">Older than 14 days</th>
+              <th class="num">Older than 30 days</th><th class="num">GAL / With Dev</th><th class="num">Total</th><th class="num">Resolved that week</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="yodleeSection">
+      <div class="section-head">
+        <h2 class="hero-title">Yodlee tickets</h2>
+        <span class="section-note">Any 2026 ticket whose Ticket Status Detail was ever set to Escalated&nbsp;&ndash;&nbsp;Yodlee or Solved&nbsp;&ndash;&nbsp;Yodlee resolved</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <p class="lede" id="yodleeLede"></p>
+        <div class="mini-stats" id="yodleeStats"></div>
+        <div class="control-row">
+          <button class="pill-toggle" id="ynsToggle" aria-pressed="false">Include new-site requests</button>
+          <span class="section-note">New-site requests (Yodlee building a new bank connection) are left out of the rock numbers by default</span>
+        </div>
+        <div class="trend-legend" style="margin-top:14px;">
+          <span><i class="dot" style="background:var(--accent)"></i>New</span>
+          <span><i class="dot" style="background:var(--good)"></i>Solved</span>
+          <span><i class="dot" style="background:var(--warning)"></i>Open at week end</span>
+        </div>
+        <div class="trend-svg-wrap"><svg class="trend-svg" id="yodleeSvg" viewBox="0 0 960 260"></svg></div>
+        <div class="trend-readout" id="yodleeReadout">Hover a week for its values.</div>
+      </div>
+    </div>
+
+    <div id="yodleeWeekSection">
+      <div class="section-head">
+        <h2 class="section-title">Yodlee by week</h2>
+        <span class="section-note">Days to solve = creation to final solve &middot; &ldquo;With Yodlee&rdquo; = length of each stretch in Escalated status after the first Yodlee escalation, counted in the week it ended</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <div class="table-wrap">
+          <table class="data-table" id="yWeekTable">
+            <thead><tr>
+              <th>Week of</th><th class="num">New</th><th class="num">Solved</th><th class="num">Open at week end</th>
+              <th class="num">Median days to solve</th><th class="num">4-wk rolling median</th>
+              <th class="num">Solved &le;15d</th><th class="num">Solved &le;30d</th><th class="num">Median stretch with Yodlee</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager"><button id="yWeekShowAll" class="pill-toggle" aria-pressed="false">Show all weeks</button></div>
+      </div>
+    </div>
+
+    <div id="yodleeTicketSection">
+      <div class="section-head">
+        <h2 class="section-title">Yodlee ticket list</h2>
+        <span class="section-note">Click a column to sort &middot; search by ticket #, Yodlee #, company or subject</span>
+      </div>
+      <div class="panel" style="margin-top:12px;">
+        <div class="filters">
+          <button class="pill-toggle" data-yfilter="open" aria-pressed="true">Open</button>
+          <button class="pill-toggle" data-yfilter="withyodlee" aria-pressed="false">With Yodlee now</button>
+          <button class="pill-toggle" data-yfilter="long" aria-pressed="false">With Yodlee &gt;14 days</button>
+          <button class="pill-toggle" data-yfilter="newsite" aria-pressed="false">New-site requests</button>
+          <button class="pill-toggle" data-yfilter="solved30" aria-pressed="false">Solved, last 30 days</button>
+          <button class="pill-toggle" data-yfilter="all" aria-pressed="false">All 2026</button>
+          <input class="search-input" id="ySearch" type="search" placeholder="Search tickets">
+        </div>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table class="data-table" id="yTable">
+            <thead><tr>
+              <th data-key="id">Ticket<span class="arrow">&#9660;</span></th>
+              <th data-key="subject">Subject / company<span class="arrow">&#9660;</span></th>
+              <th data-key="assignee">Assignee<span class="arrow">&#9660;</span></th>
+              <th data-key="status">Status<span class="arrow">&#9660;</span></th>
+              <th data-key="age" class="num">Age (d)<span class="arrow">&#9660;</span></th>
+              <th data-key="cur" class="num">With Yodlee now (d)<span class="arrow">&#9660;</span></th>
+              <th data-key="tot" class="num">Total with Yodlee (d)<span class="arrow">&#9660;</span></th>
+              <th data-key="idle" class="num">Since last update (d)<span class="arrow">&#9660;</span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager" id="yPager"></div>
+      </div>
+    </div>
+
+    <details class="panel">
+      <summary>Methodology &amp; scope notes</summary>
+      <div class="method-body">
+        <div>
+          <h4>Ticket population (origin trends)</h4>
+          <ul>
+            <li>Tickets <b>created</b> in each Sun&ndash;Sat week since Jan 4, 2026. Live Zendesk pull, refreshed daily (<code>zd-origin-kpi-pull.ps1</code>).</li>
+            <li>Origin comes from the <code>phone</code> / <code>webform</code> / <code>email</code> tags, in that order. <code>via.channel</code> is not used.</li>
+            <li>Excluded: deleted tickets; groups Procurement, Custom Reports Group, Public API, Email Exclusion, CoPilot TEST, Product and Engineering; tickets tagged <code>closed_by_merge</code>, <code>solved__duplicate_case</code> or <code>intent__misc__unsolicited__spam</code>.</li>
+            <li>Same definitions as the by-origin KPI tables, so quarter totals here agree with that report.</li>
+            <li><b>GAL tickets</b> (linked to a product fix) are included by default. <b>Exclude GAL tickets</b> drops any ticket whose <b>GAL Number</b> field is set, the same rule as the leadership weekly dashboard. That is about 2,300 tickets in 2026. Keep them in to measure what customers waited; exclude them to measure what support controls.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Metric definitions</h4>
+          <ul>
+            <li><b>FCR</b>: share of solved tickets never escalated and never reopened, however many replies it took. This is the Q4 rock definition.</li>
+            <li><b>One-touch</b>: share of solved tickets with at most one public agent reply (Zendesk <code>metric_set.replies</code>) and never reopened. Escalation is ignored. It is stricter than FCR for email, where a back-and-forth is normal.</li>
+            <li><b>Reopened</b> and <b>Escalated</b> are also shares of solved tickets.</li>
+            <li><b>Escalated</b>: any tag starting <code>jira_escalated</code>, <code>escalated_</code> or <code>escalation_to_l</code>.</li>
+            <li><b>Median resolution</b> and <b>time to first solve</b>: calendar hours, solved tickets only.</li>
+            <li><b>Solved &le;24h</b>: share of <b>all</b> tickets created that week, so a week with many still-open tickets is not flattered.</li>
+            <li><b>First reply</b>: median calendar hours to the first agent reply; <b>Replied &le;4h</b> is the share of replied tickets.</li>
+            <li><b>First-agent resolution</b>: share of solved tickets that only ever had one assignee (Zendesk <code>assignee_stations</code> = 1) and were never reopened.</li>
+            <li><b>Resolved</b>: tickets whose final solve falls in the week (still solved or closed now).</li>
+            <li><b>CSAT</b>: good &divide; (good + bad) ratings received in the week, from the CSAT dashboard pull. Ratings start Jul 1, 2026. Origin and team come from the rated ticket.</li>
+            <li><b>L3 escalation %</b>: Jira ES issues created in the week &divide; tickets received that week. <b>L3 hours / ticket</b>: hours logged &divide; ES issues resolved that week with time logged. Jira issues have no Zendesk team or origin, so these show for all teams only.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Provisional weeks and backlog</h4>
+          <ul>
+            <li><b>Backlog</b>: tickets created before the week's end and not finally solved by then. Tickets solved and later reopened count from their final solve. GAL / With Development uses today's link, so earlier weeks assume the ticket was already linked.</li>
+            <li>Backlog is tracked from the week of Mar 1, 2026. Tickets created before 2026 are in the data only if they are still open, so earlier weeks would undercount.</li>
+            <li>Resolved, backlog, CSAT and L3 are counted when they happen, so they are final for every completed week and never provisional.</li>
+            <li>Weeks that ended less than 12 days before the pull are shaded. Their slow tickets are still open, so FCR and resolution numbers look better than they will once those tickets close. Ticket counts are final.</li>
+            <li>The current, unfinished week is not shown.</li>
+            <li>Numbers drift a few tenths of a point between runs as tickets reopen, merge or get deleted. That is expected.</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Yodlee tickets</h4>
+          <ul>
+            <li>Population: tickets created in 2026 whose audit history ever set Ticket Status Detail to <code>escalated__yodlee</code> or <code>solved__yodlee_resolved</code>. Same definition as the Q4 Yodlee rock baseline (<code>zd-yodlee-pull.ps1</code>).</li>
+            <li><b>New-site request</b>: a comment mentions NSR, &ldquo;new site&rdquo;, site development or beta state. Left out of rock numbers unless toggled on.</li>
+            <li><b>Days to solve</b>: creation to the <b>final</b> solve. Reopened tickets count once, at their last solve. Open-at-week-end uses the final solve date.</li>
+            <li><b>With Yodlee</b>: time in the custom status <b>Escalated</b> after the first Yodlee escalation. This is the closest proxy for Yodlee&rsquo;s own turnaround. The status often flips to Open for a few minutes when someone posts an update, so stretches less than 24 hours apart are joined into one. Escalated is not Yodlee-specific, so a ticket escalated elsewhere afterwards would also count.</li>
+            <li>Solved &le;15d / &le;30d is shown only for weeks old enough for every ticket to have had that long.</li>
+          </ul>
+        </div>
+      </div>
+    </details>
+
+    <footer class="foot">BQE Software &middot; Internal &middot; Version 1.0</footer>
+  </div>
+</div>
+
+<script>
+window.startTrends = function (D) {
+  "use strict";
+  // ---- embedded data (build-weekly-trends-dashboard.ps1)
+  // [day since 2026-01-01, origin 0/1/2, solved, escalated, reopens, full_min, first_min, reply_min, group, csat_offered]
+  var ROWS = D.rows || [];
+  var GROUPS = D.groups || [];
+  // [rating day, good 1/0, origin idx (-1 unknown), group idx (-1 unknown), GAL]  (csat_ratings.csv)
+  var CSAT = D.csat || [];
+  // [created day, resolved day (-1 open), hours logged (-1 none)]  (Jira ES, escalation_90d_enriched.csv)
+  var L3 = D.l3 || [];
+  // [id, subject, created, status, custom_status, assignee, org, yodlee_number, new_site, first_esc, solved_at, solve_count, escalated_since, first_solved_at, updated]
+  var YROWS = D.yodlee || [];
+  var YSTINTS = D.stints || [];
+  var PULL = new Date(D.pull);
+  var YPULL = new Date(D.ypull);
+  var GEN = D.generated_at ? new Date(D.generated_at).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " PT" : "unknown";
+  var ZD = "https://bqe.zendesk.com/agent/tickets/";
+  var DAY = 86400000;
+  var MATURE_DAYS = 12;
+  var EPOCH = new Date(2026, 0, 1);
+  var WEEK0 = new Date(2026, 0, 4); // first full Sun-Sat week of 2026
+
+  var ORIGINS = ["Phone", "Email", "Webform"];
+  var SERIES = [
+    { key: "all", label: "All origins", color: "var(--ink)", idx: -1 },
+    { key: "phone", label: "Phone", color: "var(--seg-main)", idx: 0 },
+    { key: "email", label: "Email", color: "var(--seg-premium)", idx: 1 },
+    { key: "webform", label: "Webform", color: "var(--seg-low)", idx: 2 }
+  ];
+  var METRICS = [
+    { key: "tickets", label: "Tickets", fmt: fmtInt, higher: null, kpi: "Tickets / week" },
+    { key: "resolved", label: "Resolved", fmt: fmtInt, higher: null, kpi: "Resolved / week" },
+    { key: "fcr", label: "FCR", fmt: fmtPct, higher: true, kpi: "FCR" },
+    { key: "onetouch", label: "One-touch", fmt: fmtPct, higher: true, kpi: "One-touch resolution" },
+    { key: "fca", label: "First-agent", fmt: fmtPct, higher: true, kpi: "First-agent resolution" },
+    { key: "csat", label: "CSAT", fmt: fmtPct, higher: true, kpi: "CSAT" },
+    { key: "reopen", label: "Reopened", fmt: fmtPct, higher: false, kpi: "Reopened" },
+    { key: "esc", label: "Escalated", fmt: fmtPct, higher: false, kpi: "Escalated" },
+    { key: "res", label: "Median resolution", fmt: fmtHrs, higher: false, kpi: "Median resolution" },
+    { key: "first", label: "Time to first solve", fmt: fmtHrs, higher: false, kpi: "Time to first solve" },
+    { key: "reply", label: "First reply", fmt: fmtHrs, higher: false, kpi: "First reply (median)" },
+    { key: "reply4", label: "Replied ≤4h", fmt: fmtPct, higher: true, kpi: "Replied ≤4h" },
+    { key: "in24", label: "Solved ≤24h", fmt: fmtPct, higher: true, kpi: "Solved ≤24h" },
+    { key: "backlog", label: "Support backlog", fmt: fmtInt, higher: false, kpi: "Support backlog" },
+    { key: "backlog14", label: "Backlog >14d", fmt: fmtInt, higher: false, kpi: "Backlog >14 days" },
+    { key: "galBacklog", label: "GAL / With Dev", fmt: fmtInt, higher: false, kpi: "GAL / With Dev backlog" },
+    { key: "l3esc", label: "L3 escalation %", fmt: fmtPct, higher: false, kpi: "L3 escalation %" },
+    { key: "l3hrs", label: "L3 hrs / ticket", fmt: fmtHrs, higher: false, kpi: "L3 hours / ticket" }
+  ];
+  var EVENT_KEYS = ["resolved", "csat", "backlog", "backlog14", "galBacklog", "l3esc", "l3hrs"];
+  function metricByKey(k) { for (var i = 0; i < METRICS.length; i++) if (METRICS[i].key === k) return METRICS[i]; }
+
+  // ---- helpers
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmtInt(v) { return v == null ? "–" : Math.round(v).toLocaleString(); }
+  function fmtPct(v) { return v == null ? "–" : v.toFixed(1) + "%"; }
+  function fmtHrs(v) { return v == null ? "–" : (v < 10 ? v.toFixed(1) : Math.round(v)) + "h"; }
+  function fmtDays(v) { return v == null ? "–" : (v < 10 ? v.toFixed(1) : Math.round(v)) + "d"; }
+  function median(a) {
+    if (!a.length) return null;
+    var s = a.slice().sort(function (x, y) { return x - y; }), m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function pct(n, d) { return d ? 100 * n / d : null; }
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtDate(d) { return MON[d.getMonth()] + " " + d.getDate(); }
+  function weekStart(i) { return new Date(WEEK0.getTime() + i * 7 * DAY + 3600000 * 2); }
+  function weekOfDate(d) { return Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - WEEK0 + 3600000 * 2) / (7 * DAY)); }
+  function parseD(s) { return s ? new Date(s) : null; }
+
+  // week bounds
+  var todayMid = new Date(PULL.getFullYear(), PULL.getMonth(), PULL.getDate());
+  var NWEEKS = weekOfDate(todayMid);                 // weeks 0..NWEEKS-1 are complete
+  var cutoff = new Date(todayMid.getTime() - MATURE_DAYS * DAY);
+  function isProv(w) { return new Date(weekStart(w + 1).getFullYear(), weekStart(w + 1).getMonth(), weekStart(w + 1).getDate()) > cutoff; }
+  var LAST_MATURE = NWEEKS - 1; while (LAST_MATURE > 0 && isProv(LAST_MATURE)) LAST_MATURE--;
+  var PROV_N = NWEEKS - 1 - LAST_MATURE;
+
+  // ---- state
+  var state = {
+    metrics: ["fcr"], metricNote: "", series: { all: true, phone: true, email: true, webform: true }, range: 26,
+    group: -1, excludeGal: false, tableOrigin: -1, weekShowAll: false,
+    yNewSite: false, yFilter: "open", ySearch: "", ySort: "cur", yDir: -1, yPage: 0, yWeekShowAll: false
+  };
+
+  // ---- aggregate origin KPIs: AGG[groupFilter][series][week] -> metrics
+  function rowWeek(r) { return Math.floor((r[0] - 3) / 7); }
+  function computeAgg(group) {
+    var buckets = [[], [], [], []]; // all, phone, email, webform
+    for (var s = 0; s < 4; s++) for (var w = 0; w < NWEEKS; w++) buckets[s].push([]);
+    for (var i = 0; i < ROWS.length; i++) {
+      var r = ROWS[i];
+      if (group >= 0 && r[8] !== group) continue;
+      if (state.excludeGal && r[10]) continue;
+      var w2 = rowWeek(r);
+      if (r[0] < 3 || w2 >= NWEEKS) continue;
+      buckets[0][w2].push(r); buckets[r[1] + 1][w2].push(r);
+    }
+    var out = buckets.map(function (bs) { return bs.map(summarize); });
+    addWeekEndMeasures(out, group);
+    return out;
+  }
+
+  // Measures not tied to the creation week: tickets resolved (by final solve day), backlog at week end,
+  // CSAT (by rating day) and L3 Jira ES. Same team / GAL filters as everything else.
+  var BACKLOG_W0 = 8;   // week of Mar 1 2026: tickets created before 2026 and closed since aren't in the data, so earlier weeks undercount
+  function weekEndDay(w) { return 3 + 7 * (w + 1); }   // day index of the Sunday after week w (exclusive end)
+  function addWeekEndMeasures(out, group) {
+    var z = function () { var a = []; for (var w = 0; w < NWEEKS; w++) a.push(0); return a; };
+    var resolved = [z(), z(), z(), z()], sup = [z(), z(), z(), z()], gal = [z(), z(), z(), z()];
+    var a7 = [z(), z(), z(), z()], a14 = [z(), z(), z(), z()], a30 = [z(), z(), z(), z()];
+    for (var i = 0; i < ROWS.length; i++) {
+      var r = ROWS[i];
+      if (group >= 0 && r[8] !== group) continue;
+      if (state.excludeGal && r[10]) continue;
+      var ss = [0, r[1] + 1];
+      if (r[13] >= 3) {
+        var wr = Math.floor((r[13] - 3) / 7);
+        if (wr < NWEEKS) ss.forEach(function (s) { resolved[s][wr]++; });
+      }
+      // open at the end of week w: created before that Sunday and not finally solved before it
+      var wFrom = Math.max(BACKLOG_W0, Math.floor((r[0] - 3) / 7));
+      var wTo = r[13] < 0 ? NWEEKS - 1 : Math.min(NWEEKS - 1, Math.floor((r[13] - 10) / 7));
+      var isGal = r[10] || r[14];
+      for (var w = wFrom; w <= wTo; w++) {
+        var end = weekEndDay(w);
+        if (r[0] >= end || (r[13] >= 0 && r[13] < end)) continue;
+        var age = end - r[0];
+        ss.forEach(function (s) {
+          if (isGal) { gal[s][w]++; return; }
+          sup[s][w]++;
+          if (age > 7) a7[s][w]++;
+          if (age > 14) a14[s][w]++;
+          if (age > 30) a30[s][w]++;
+        });
+      }
+    }
+    // CSAT: good / (good + bad) by rating week
+    var cg = [z(), z(), z(), z()], cn = [z(), z(), z(), z()];
+    CSAT.forEach(function (c) {
+      if (group >= 0 && c[3] !== group) return;
+      if (state.excludeGal && c[4]) return;
+      if (c[0] < 3) return;
+      var w = Math.floor((c[0] - 3) / 7); if (w >= NWEEKS) return;
+      var ss = c[2] >= 0 ? [0, c[2] + 1] : [0];
+      ss.forEach(function (s) { cn[s][w]++; cg[s][w] += c[1]; });
+    });
+    // L3 (Jira ES): all teams only - an ES issue has no Zendesk team or origin
+    var l3c = z(), l3h = z(), l3n = z();
+    L3.forEach(function (e) {
+      if (e[0] >= 3) { var w = Math.floor((e[0] - 3) / 7); if (w < NWEEKS) l3c[w]++; }
+      if (e[1] >= 3 && e[2] > 0) { var w2 = Math.floor((e[1] - 3) / 7); if (w2 < NWEEKS) { l3h[w2] += e[2]; l3n[w2]++; } }
+    });
+    for (var s = 0; s < 4; s++) for (var w = 0; w < NWEEKS; w++) {
+      var o = out[s][w], early = w < BACKLOG_W0;
+      o.resolved = resolved[s][w] || null;
+      o.backlog = early ? null : sup[s][w];
+      o.backlog7 = early ? null : a7[s][w];
+      o.backlog14 = early ? null : a14[s][w];
+      o.backlog30 = early ? null : a30[s][w];
+      o.galBacklog = early ? null : gal[s][w];
+      o.backlogTotal = early ? null : sup[s][w] + gal[s][w];
+      o.csat = cn[s][w] ? 100 * cg[s][w] / cn[s][w] : null;
+      o.csatN = cn[s][w];
+      o.l3esc = s === 0 && group < 0 && o.tickets ? 100 * l3c[w] / o.tickets : null;
+      o.l3hrs = s === 0 && l3n[w] ? l3h[w] / l3n[w] : null;
+    }
+  }
+  function summarize(set) {
+    var n = set.length, solved = 0, fcr = 0, reo = 0, es = 0, in24 = 0, res = [], first = [], reply = [], r4 = 0, ot = 0, otBase = 0, fa = 0, faBase = 0;
+    for (var i = 0; i < n; i++) {
+      var r = set[i];
+      if (r[7] >= 0) { reply.push(r[7] / 60); if (r[7] <= 240) r4++; }
+      if (!r[2]) continue;
+      solved++;
+      if (!r[3] && r[4] === 0) fcr++;
+      if (r[11] >= 0) { otBase++; if (r[11] <= 1 && r[4] === 0) ot++; }   // one-touch: at most one public agent reply, never reopened
+      if (r[12] >= 0) { faBase++; if (r[12] <= 1 && r[4] === 0) fa++; }   // first-agent: only ever one assignee, never reopened
+      if (r[4] > 0) reo++;
+      if (r[3]) es++;
+      if (r[5] >= 0) { res.push(r[5] / 60); if (r[5] <= 1440) in24++; }
+      if (r[6] >= 0) first.push(r[6] / 60);
+    }
+    return {
+      tickets: n || null, fcr: pct(fcr, solved), onetouch: pct(ot, otBase), fca: pct(fa, faBase), reopen: pct(reo, solved), esc: pct(es, solved),
+      res: median(res), first: median(first), reply: median(reply), reply4: pct(r4, reply.length), in24: pct(in24, n), solved: solved
+    };
+  }
+  var aggCache = {};
+  function agg() {
+    var key = state.group + ":" + state.excludeGal;
+    if (!aggCache[key]) aggCache[key] = computeAgg(state.group);
+    return aggCache[key];
+  }
+
+  // Q1 baseline (weeks fully inside Q1) for KPI comparisons
+  function rangeSummary(group, sIdx, fromDay, toDay) {
+    var set = [];
+    for (var i = 0; i < ROWS.length; i++) {
+      var r = ROWS[i];
+      if (group >= 0 && r[8] !== group) continue;
+      if (sIdx >= 0 && r[1] !== sIdx) continue;
+      if (state.excludeGal && r[10]) continue;
+      if (r[0] >= fromDay && r[0] < toDay) set.push(r);
+    }
+    var s = summarize(set); s.weeks = (toDay - fromDay) / 7; return s;
+  }
+  function dayIdx(d) { return Math.round((d - EPOCH) / DAY); }
+
+  // ---- masthead
+  document.getElementById("genDate").textContent = fmtDate(PULL) + ", " + PULL.getFullYear() + " (built " + GEN + ")";
+  document.getElementById("provCount").textContent = PROV_N;
+
+  // ---- group select
+  (function () {
+    var counts = GROUPS.map(function () { return 0; });
+    ROWS.forEach(function (r) { counts[r[8]]++; });
+    var order = GROUPS.map(function (g, i) { return i; }).filter(function (i) { return counts[i] >= 50; })
+      .sort(function (a, b) { return counts[b] - counts[a]; });
+    var sel = document.getElementById("groupSelect");
+    sel.innerHTML = '<option value="-1">All teams</option>' + order.map(function (i) {
+      return '<option value="' + i + '">' + esc(GROUPS[i]) + " (" + counts[i].toLocaleString() + ")</option>";
+    }).join("");
+    sel.addEventListener("change", function () { state.group = +sel.value; renderOrigin(); });
+  })();
+  document.getElementById("galToggle").addEventListener("click", function () {
+    state.excludeGal = !state.excludeGal; this.setAttribute("aria-pressed", state.excludeGal);
+    renderOrigin(); renderSuggestions();
+  });
+
+  // ---- KPI tiles
+  function renderKpis() {
+    var A = agg(), w = LAST_MATURE, html = "";
+    var q1 = rangeSummary(state.group, -1, 0, dayIdx(new Date(2026, 3, 1)));
+    q1.weeks = 90 / 7;
+    var ws = weekStart(w);
+    document.getElementById("kpiCaption").textContent = "Ticket-quality tiles: week of " + fmtDate(ws) + " (latest mature week) · volume, backlog, CSAT and L3 tiles: last week" +
+      (state.group >= 0 ? " · " + GROUPS[state.group] : " · all teams") + (state.excludeGal ? " · GAL tickets excluded" : "") +
+      " · vs prior 8-week average and Q1";
+    ["tickets", "resolved", "fcr", "onetouch", "fca", "csat", "reopen", "esc", "res", "first", "reply", "in24", "backlog", "galBacklog", "l3esc", "l3hrs"].forEach(function (k) {
+      // event-week measures (resolved, backlog, CSAT, L3) are final for every completed week, so they show last week
+      var ev = EVENT_KEYS.indexOf(k) >= 0, wk = ev ? NWEEKS - 1 : w;
+      var m = metricByKey(k), v = A[0][wk][k];
+      var prior = [];
+      for (var i = wk - 8; i < wk; i++) if (i >= 0 && A[0][i][k] != null) prior.push(A[0][i][k]);
+      var avg = prior.length ? prior.reduce(function (a, b) { return a + b; }, 0) / prior.length : null;
+      var q1v;
+      if (k === "tickets") q1v = q1.tickets / q1.weeks;
+      else if (k.indexOf("acklog") >= 0) q1v = null;   // backlog starts Mar 1, so there is no full Q1 to compare with
+      else if (ev) { var qs = []; for (var j = 0; j < 13; j++) if (A[0][j][k] != null) qs.push(A[0][j][k]); q1v = qs.length ? qs.reduce(function (a, b) { return a + b; }, 0) / qs.length : null; }
+      else q1v = q1[k];
+      var extra = "";
+      if (k === "backlog") extra = '<span class="kpi-sub">' + fmtInt(A[0][wk].backlog7) + " &gt;7d · " + fmtInt(A[0][wk].backlog14) + " &gt;14d · " + fmtInt(A[0][wk].backlog30) + " &gt;30d</span>";
+      if (k === "csat" && A[0][wk].csatN) extra = '<span class="kpi-sub" style="color:var(--ink-3)">' + A[0][wk].csatN + " ratings</span>";
+      html += '<button class="kpi' + (state.metrics.indexOf(k) >= 0 ? " active" : "") + '" data-kpi="' + k + '">' +
+        '<span class="kpi-label">' + esc(m.kpi) + (ev ? " · last week" : "") + '</span>' +
+        '<span class="kpi-value">' + m.fmt(v) + '</span>' + extra +
+        '<span class="kpi-sub">' + deltaHtml(m, v, avg, "8-wk avg") + '</span>' +
+        '<span class="kpi-sub" style="color:var(--ink-3)">' + (q1v == null ? (k.indexOf("acklog") >= 0 ? "Tracked from Mar 1" : k === "csat" ? "Ratings start Jul 1" : (k.indexOf("l3") === 0 && state.group >= 0 ? "All teams only" : "&nbsp;")) : "Q1 " + m.fmt(q1v)) + '</span></button>';
+    });
+    var y = yodleeSummary();
+    html += '<button class="kpi' + (y.longWait ? " critical" : "") + '" data-kpi="yodlee"><span class="kpi-label">Yodlee open</span>' +
+      '<span class="kpi-value">' + y.open + '</span><span class="kpi-sub">' + y.withY + ' with Yodlee now</span>' +
+      '<span class="kpi-sub' + (y.longWait ? '" style="color:var(--critical)' : '') + '">' + y.longWait + ' waiting &gt;14 days</span></button>';
+    var grid = document.getElementById("kpiGrid");
+    grid.innerHTML = html;
+  }
+  function deltaHtml(m, v, base, label) {
+    if (v == null || base == null) return "&nbsp;";
+    var d = v - base, txt;
+    if (m.fmt === fmtPct) txt = (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) + " pts";
+    else if (base) txt = (d >= 0 ? "+" : "−") + Math.abs(100 * d / base).toFixed(0) + "%";
+    else return "&nbsp;";
+    var cls = m.higher == null || Math.abs(d) < 1e-9 ? "" : ((d > 0) === m.higher ? "up-good" : "up-bad");
+    return '<span class="' + cls + '">' + txt + '</span> vs ' + label;
+  }
+  document.getElementById("kpiGrid").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-kpi]"); if (!b) return;
+    var k = b.getAttribute("data-kpi");
+    if (k === "yodlee") { setYFilter("withyodlee"); document.getElementById("yodleeTicketSection").scrollIntoView({ behavior: "smooth" }); return; }
+    state.metrics = [k]; state.metricNote = ""; renderOrigin();
+    document.getElementById("trendSection").scrollIntoView({ behavior: "smooth" });
+  });
+
+  // ---- pills
+  function renderPills() {
+    document.getElementById("metricPills").innerHTML = METRICS.map(function (m) {
+      return '<button class="pill-toggle" data-metric="' + m.key + '" aria-pressed="' + (state.metrics.indexOf(m.key) >= 0) + '">' + esc(m.label) + "</button>";
+    }).join("") + (state.metricNote ? '<span class="section-note">' + esc(state.metricNote) + "</span>" : "");
+    document.getElementById("seriesPills").innerHTML = SERIES.map(function (s) {
+      return '<button class="pill-toggle" data-series="' + s.key + '" aria-pressed="' + !!state.series[s.key] + '"><i class="dot" style="background:' + s.color + '"></i>' + s.label + "</button>";
+    }).join("");
+    document.getElementById("rangePills").innerHTML = [[13, "13 wks"], [26, "26 wks"], [0, "All 2026"]].map(function (r) {
+      return '<button class="pill-toggle" data-range="' + r[0] + '" aria-pressed="' + (state.range === r[0]) + '">' + r[1] + "</button>";
+    }).join("");
+    document.getElementById("tableOriginPills").innerHTML = [[-1, "All origins"], [0, "Phone"], [1, "Email"], [2, "Webform"]].map(function (o) {
+      return '<button class="pill-toggle" data-torigin="' + o[0] + '" aria-pressed="' + (state.tableOrigin === o[0]) + '">' + o[1] + "</button>";
+    }).join("");
+  }
+  document.getElementById("trendSection").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-metric")) toggleMetric(b.getAttribute("data-metric"));
+    else if (b.hasAttribute("data-series")) { var k = b.getAttribute("data-series"); state.series[k] = !state.series[k]; }
+    else if (b.hasAttribute("data-range")) state.range = +b.getAttribute("data-range");
+    else return;
+    renderOrigin();
+  });
+  document.getElementById("tableOriginPills").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-torigin]"); if (!b) return;
+    state.tableOrigin = +b.getAttribute("data-torigin"); renderPills(); renderWeekTable(); renderBacklogTable();
+  });
+  document.getElementById("weekShowAll").addEventListener("click", function () {
+    state.weekShowAll = !state.weekShowAll; this.setAttribute("aria-pressed", state.weekShowAll);
+    this.textContent = state.weekShowAll ? "Show last 13 weeks" : "Show all weeks"; renderWeekTable();
+  });
+
+  // ---- generic SVG line chart
+  var W = 960, H = 320, PADL = 54, PADR = 18, PADT = 16, PADB = 34;
+  function niceMax(v) { if (!v) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+  // ---- multi-metric selection: at most two kinds of unit (one per y-axis)
+  function unitOf(m) { return m.fmt === fmtPct ? "pct" : m.fmt === fmtHrs ? "hrs" : "count"; }
+  var UNIT_NAME = { pct: "percent", hrs: "hours", count: "tickets" };
+  function toggleMetric(k) {
+    var i = state.metrics.indexOf(k);
+    state.metricNote = "";
+    if (i >= 0) { if (state.metrics.length > 1) state.metrics.splice(i, 1); return; }
+    state.metrics.push(k);
+    var units = [];
+    state.metrics.forEach(function (key) { var u = unitOf(metricByKey(key)); if (units.indexOf(u) < 0) units.push(u); });
+    if (units.length > 2) {
+      var drop = units[0], dropped = state.metrics.filter(function (key) { return unitOf(metricByKey(key)) === drop; });
+      state.metrics = state.metrics.filter(function (key) { return unitOf(metricByKey(key)) !== drop; });
+      state.metricNote = "Two kinds of unit fit on one chart, so " + dropped.map(function (key) { return metricByKey(key).label; }).join(", ") + " (" + UNIT_NAME[drop] + ") was turned off.";
+    }
+  }
+  var METRIC_COLORS = ["var(--seg-main)", "var(--warning)", "var(--seg-premium)", "var(--seg-low)", "var(--critical)", "var(--good)", "var(--ink-2)", "var(--ink-3)", "var(--accent)"];
+  var ORIGIN_DASH = { all: "", phone: "7 4", email: "2 3", webform: "9 3 2 3" };
+
+  function renderTrend() {
+    var A = agg(), svg = document.getElementById("trendSvg");
+    var ms = state.metrics.map(metricByKey), multi = ms.length > 1;
+    var w0 = state.range ? Math.max(0, NWEEKS - state.range) : 0, n = NWEEKS - w0;
+    var lines = SERIES.filter(function (s) { return state.series[s.key]; });
+    // axes: unit order of first selection -> left, then right
+    var units = [];
+    ms.forEach(function (m) { var u = unitOf(m); if (units.indexOf(u) < 0) units.push(u); });
+    var dual = units.length > 1, PR = dual ? 58 : PADR;
+    var iw = W - PADL - PR, ih = H - PADT - PADB;
+    var axes = units.map(function (u) {
+      var maxV = 0, fmt;
+      ms.forEach(function (m) {
+        if (unitOf(m) !== u) return; fmt = m.fmt;
+        lines.forEach(function (s) { for (var w = w0; w < NWEEKS; w++) { var v = A[s.idx + 1][w][m.key]; if (v != null && v > maxV) maxV = v; } });
+      });
+      return { unit: u, fmt: fmt, max: u === "pct" ? Math.min(100, niceMax(maxV * 1.08)) : niceMax(maxV * 1.08) };
+    });
+    function axisFor(m) { return axes[units.indexOf(unitOf(m))]; }
+    function x(w) { return PADL + (n === 1 ? iw / 2 : (w - w0) * iw / (n - 1)); }
+    function yA(ax, v) { return PADT + ih - (v / ax.max) * ih; }
+    function colorFor(m, s) { return multi ? METRIC_COLORS[state.metrics.indexOf(m.key) % METRIC_COLORS.length] : s.color; }
+    var out = "";
+    // provisional shading
+    var firstProv = LAST_MATURE + 1;
+    if (firstProv < NWEEKS) {
+      var px = x(Math.max(firstProv, w0)) - (n > 1 ? iw / (n - 1) / 2 : 0);
+      out += '<rect class="trend-prov" x="' + px + '" y="' + PADT + '" width="' + (W - PR - px) + '" height="' + ih + '"/>';
+      out += '<text class="trend-prov-label" x="' + (W - PR - 4) + '" y="' + (PADT + 12) + '" text-anchor="end">provisional</text>';
+    }
+    for (var g = 0; g <= 4; g++) {
+      var gy = PADT + ih - ih * g / 4;
+      out += '<line class="trend-gridline" x1="' + PADL + '" x2="' + (W - PR) + '" y1="' + gy + '" y2="' + gy + '"/>';
+      out += '<text class="trend-axis-label" x="' + (PADL - 8) + '" y="' + (gy + 3.5) + '" text-anchor="end">' + axes[0].fmt(axes[0].max * g / 4) + "</text>";
+      if (dual) out += '<text class="trend-axis-label" x="' + (W - PR + 8) + '" y="' + (gy + 3.5) + '" text-anchor="start">' + axes[1].fmt(axes[1].max * g / 4) + "</text>";
+    }
+    var step = Math.max(1, Math.ceil(n / 13));
+    for (var w = w0; w < NWEEKS; w += step) {
+      out += '<text class="trend-axis-label" x="' + x(w) + '" y="' + (H - 12) + '" text-anchor="middle">' + fmtDate(weekStart(w)) + "</text>";
+    }
+    ms.forEach(function (m) {
+      var ax = axisFor(m), right = dual && ax === axes[1];
+      lines.forEach(function (s) {
+        var c = colorFor(m, s), dash = multi ? ORIGIN_DASH[s.key] : "", d = "", pen = false;
+        for (var w = w0; w < NWEEKS; w++) {
+          var v = A[s.idx + 1][w][m.key];
+          if (v == null) { pen = false; continue; }
+          d += (pen ? "L" : "M") + x(w).toFixed(1) + "," + yA(ax, v).toFixed(1); pen = true;
+        }
+        out += '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + (s.idx < 0 ? 2.6 : 1.8) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>';
+        for (var w2 = w0; w2 < NWEEKS; w2++) {
+          var v2 = A[s.idx + 1][w2][m.key]; if (v2 == null) continue;
+          // right-axis metrics get hollow points so the axis each line reads against is visible at a glance
+          out += '<circle cx="' + x(w2).toFixed(1) + '" cy="' + yA(ax, v2).toFixed(1) + '" r="' + (s.idx < 0 ? 3 : 2.4) + '"' +
+            (right ? ' fill="var(--surface)" stroke="' + c + '" stroke-width="1.5"' : ' fill="' + c + '"') + "/>";
+        }
+      });
+    });
+    renderTrendLegend(ms, lines, units, multi);
+    // hover columns
+    var colW = n > 1 ? iw / (n - 1) : iw;
+    for (var w3 = w0; w3 < NWEEKS; w3++) {
+      out += '<rect data-w="' + w3 + '" x="' + (x(w3) - colW / 2) + '" y="' + PADT + '" width="' + colW + '" height="' + ih + '" fill="transparent"/>';
+    }
+    out += '<line id="trendHover" x1="0" x2="0" y1="' + PADT + '" y2="' + (PADT + ih) + '" stroke="var(--ink-3)" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>';
+    svg.innerHTML = out;
+    svg.onmousemove = function (e) {
+      var r = e.target.closest ? e.target.closest("[data-w]") : null; if (!r) return;
+      var wk = +r.getAttribute("data-w"), hl = document.getElementById("trendHover");
+      hl.setAttribute("x1", x(wk)); hl.setAttribute("x2", x(wk)); hl.setAttribute("visibility", "visible");
+      document.getElementById("trendReadout").innerHTML = "<b>Week of " + fmtDate(weekStart(wk)) + "</b>" + (isProv(wk) ? ' <span class="prov-tag">provisional</span>' : "") +
+        " &middot; " + fmtInt(A[0][wk].tickets) + " tickets" + ms.map(function (m) {
+          return "<br>" + esc(m.label) + ": " + lines.map(function (s) {
+            return '<span style="color:' + colorFor(m, s) + '">●</span> ' + s.label + " <b>" + m.fmt(A[s.idx + 1][wk][m.key]) + "</b>";
+          }).join(" &nbsp; ");
+        }).join("");
+    };
+    svg.onmouseleave = function () { var hl = document.getElementById("trendHover"); if (hl) hl.setAttribute("visibility", "hidden"); };
+  }
+
+  // legend only when several metrics share the chart: colour = metric (with its axis), line style = origin
+  function renderTrendLegend(ms, lines, units, multi) {
+    var el = document.getElementById("trendLegend");
+    if (!multi) { el.innerHTML = ""; el.hidden = true; return; }
+    el.hidden = false;
+    var dual = units.length > 1;
+    var html = ms.map(function (m) {
+      var side = dual ? (units.indexOf(unitOf(m)) === 0 ? " (left axis)" : " (right axis)") : "";
+      return '<span><svg width="22" height="10" aria-hidden="true"><line x1="1" x2="21" y1="5" y2="5" stroke="' + colorFor0(m) + '" stroke-width="2.6"/></svg>' + esc(m.label) + side + "</span>";
+    }).join("");
+    if (lines.length > 1) html += lines.map(function (s) {
+      return '<span style="color:var(--ink-3)"><svg width="26" height="10" aria-hidden="true"><line x1="1" x2="25" y1="5" y2="5" stroke="var(--ink-2)" stroke-width="2"' +
+        (ORIGIN_DASH[s.key] ? ' stroke-dasharray="' + ORIGIN_DASH[s.key] + '"' : "") + "/></svg>" + s.label + "</span>";
+    }).join("");
+    el.innerHTML = html;
+  }
+  function colorFor0(m) { return METRIC_COLORS[state.metrics.indexOf(m.key) % METRIC_COLORS.length]; }
+
+  // ---- backlog at week end (last 13 complete weeks, newest first)
+  function renderBacklogTable() {
+    var A = agg(), s = state.tableOrigin + 1, html = "";
+    var keys = [["backlog", false], ["backlog7", false], ["backlog14", false], ["backlog30", false], ["galBacklog", false], ["backlogTotal", false], ["resolved", null]];
+    for (var w = NWEEKS - 1; w >= Math.max(BACKLOG_W0, NWEEKS - 13); w--) {
+      var cur = A[s][w], prev = w > BACKLOG_W0 ? A[s][w - 1] : null, end = new Date(weekStart(w + 1).getTime() - DAY);
+      html += "<tr><td>" + fmtDate(end) + "</td>";
+      keys.forEach(function (k) {
+        var v = cur[k[0]], d = "";
+        if (prev && prev[k[0]] != null && v != null) {
+          var diff = v - prev[k[0]];
+          var cls = k[1] == null || diff === 0 ? "" : ((diff > 0) === k[1] ? "good" : "bad");
+          d = '<span class="delta ' + cls + '">' + (diff >= 0 ? "+" : "−") + Math.abs(diff) + "</span>";
+        }
+        html += '<td class="num">' + fmtInt(v) + d + "</td>";
+      });
+      html += "</tr>";
+    }
+    document.querySelector("#backlogTable tbody").innerHTML = html;
+  }
+
+  // ---- weekly scorecard
+  function renderWeekTable() {
+    var A = agg(), s = state.tableOrigin + 1, tb = document.querySelector("#weekTable tbody"), html = "";
+    var keys = ["tickets", "resolved", "fcr", "onetouch", "fca", "csat", "reopen", "esc", "res", "first", "reply", "reply4", "in24", "l3esc", "l3hrs"];
+    var stop = state.weekShowAll ? 0 : Math.max(0, NWEEKS - 13);
+    for (var w = NWEEKS - 1; w >= stop; w--) {
+      var cur = A[s][w], prev = w > 0 ? A[s][w - 1] : null;
+      html += '<tr class="' + (isProv(w) ? "prov" : "") + '"><td>' + fmtDate(weekStart(w)) + (isProv(w) ? '<span class="prov-tag">prov.</span>' : "") + "</td>";
+      keys.forEach(function (k) {
+        var m = metricByKey(k), v = cur[k], d = "";
+        if (prev && prev[k] != null && v != null) {
+          var diff = v - prev[k], cls = m.higher == null ? "" : (Math.abs(diff) < 0.05 ? "" : ((diff > 0) === m.higher ? "good" : "bad"));
+          var txt = m.fmt === fmtPct ? (diff >= 0 ? "+" : "−") + Math.abs(diff).toFixed(1) :
+            m.fmt === fmtHrs ? (diff >= 0 ? "+" : "−") + fmtHrs(Math.abs(diff)) : (diff >= 0 ? "+" : "−") + Math.abs(diff);
+          d = '<span class="delta ' + cls + '">' + txt + "</span>";
+        }
+        html += '<td class="num">' + m.fmt(v) + d + "</td>";
+      });
+      html += "</tr>";
+    }
+    tb.innerHTML = html;
+  }
+
+  // ================= Yodlee =================
+  var Y = YROWS.map(function (r) {
+    return { id: r[0], subject: r[1], created: parseD(r[2]), status: r[3], cstatus: r[4] || r[3], assignee: r[5] || "Unassigned",
+      org: r[6] || "", ynum: r[7] || "", newSite: !!r[8], firstEsc: parseD(r[9]), solvedAt: parseD(r[10]), solves: r[11],
+      escSince: parseD(r[12]), firstSolved: parseD(r[13]), updated: parseD(r[14]), stints: [] };
+  }).filter(function (t) { return t.created && t.created >= EPOCH; });
+  var YBYID = {}; Y.forEach(function (t) { YBYID[t.id] = t; });
+  YSTINTS.forEach(function (s) {
+    var t = YBYID[s[0]]; if (!t) return;
+    t.stints.push({ start: parseD(s[1]), end: parseD(s[2]) });
+  });
+  // merge Escalated stretches separated by short gaps (a status blip to Open when someone posts an update)
+  var MERGE_GAP = 1; // days
+  Y.forEach(function (t) {
+    t.stints.sort(function (a, b) { return a.start - b.start; });
+    var m = [];
+    t.stints.forEach(function (s) {
+      var last = m[m.length - 1];
+      if (last && last.end && (s.start - last.end) / DAY < MERGE_GAP) last.end = s.end; else m.push({ start: s.start, end: s.end });
+    });
+    t.stints = m;
+    // the ticket's current status wins over an audit trail that never logged the move out of Escalated
+    var lastS = m[m.length - 1];
+    if (lastS && !lastS.end && t.cstatus !== "Escalated") lastS.end = t.updated && t.updated > lastS.start ? t.updated : lastS.start;
+    var open =m.length && !m[m.length - 1].end ? m[m.length - 1] : null;
+    t.escSince = open ? open.start : null;
+  });
+  Y.forEach(function (t) {
+    t.isOpen = !(t.status === "solved" || t.status === "closed");
+    t.age = ((t.isOpen ? YPULL : t.solvedAt || YPULL) - t.created) / DAY;
+    t.cur = t.isOpen && t.escSince ? (YPULL - t.escSince) / DAY : null;
+    t.tot = t.stints.reduce(function (a, s) { return a + ((s.end || YPULL) - s.start) / DAY; }, 0);
+    t.idle = t.updated ? (YPULL - t.updated) / DAY : null;
+    t.ttr = !t.isOpen && t.solvedAt ? (t.solvedAt - t.created) / DAY : null;
+  });
+  function yPop() { return Y.filter(function (t) { return state.yNewSite || !t.newSite; }); }
+
+  function yodleeSummary() {
+    var open = Y.filter(function (t) { return t.isOpen; });
+    var withY = open.filter(function (t) { return t.cur != null; });
+    return { open: open.length, withY: withY.length, longWait: withY.filter(function (t) { return t.cur > 14; }).length };
+  }
+
+  function yWeekly() {
+    var P = yPop(), weeks = [];
+    var yNow = weekOfDate(new Date(YPULL.getFullYear(), YPULL.getMonth(), YPULL.getDate()));
+    for (var w = 0; w < yNow; w++) {
+      var ws = weekStart(w), we = weekStart(w + 1);
+      ws = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate()); we = new Date(we.getFullYear(), we.getMonth(), we.getDate());
+      var created = P.filter(function (t) { return t.created >= ws && t.created < we; });
+      var solved = P.filter(function (t) { return !t.isOpen && t.solvedAt && t.solvedAt >= ws && t.solvedAt < we; });
+      var open = P.filter(function (t) { return t.created < we && (t.isOpen || (t.solvedAt && t.solvedAt >= we)); }).length;
+      var stints = [];
+      P.forEach(function (t) { t.stints.forEach(function (s) { if (s.end && s.end >= ws && s.end < we) stints.push((s.end - s.start) / DAY); }); });
+      var ageAtNow = (YPULL - we) / DAY;
+      function within(d) {
+        if (ageAtNow < d || !created.length) return null;
+        return pct(created.filter(function (t) { return t.ttr != null && t.ttr <= d; }).length, created.length);
+      }
+      weeks.push({ w: w, ws: ws, we: we, created: created.length, solved: solved.length, open: open,
+        ttr: median(solved.map(function (t) { return t.ttr; })), ttrList: solved.map(function (t) { return t.ttr; }),
+        in15: within(15), in30: within(30), stint: median(stints) });
+    }
+    weeks.forEach(function (wk, i) {
+      var all = []; for (var j = Math.max(0, i - 3); j <= i; j++) all = all.concat(weeks[j].ttrList);
+      wk.roll = median(all);
+    });
+    return weeks;
+  }
+
+  function renderYodlee() {
+    var P = yPop(), weeks = yWeekly();
+    var open = P.filter(function (t) { return t.isOpen; });
+    var withY = open.filter(function (t) { return t.cur != null; });
+    var solvedQ = function (from, to) { return P.filter(function (t) { return t.ttr != null && t.solvedAt >= from && t.solvedAt < to; }); };
+    var last8 = solvedQ(new Date(YPULL - 56 * DAY), YPULL), prior8 = solvedQ(new Date(YPULL - 112 * DAY), new Date(YPULL - 56 * DAY));
+    var stLast = [], stPrior = [];
+    P.forEach(function (t) { t.stints.forEach(function (s) {
+      if (!s.end) return; var d = (s.end - s.start) / DAY;
+      if (s.end >= YPULL - 56 * DAY) stLast.push(d); else if (s.end >= YPULL - 112 * DAY) stPrior.push(d);
+    }); });
+    var oldest = open.slice().sort(function (a, b) { return b.age - a.age; })[0];
+    var mt = median(last8.map(function (t) { return t.ttr; })), mp = median(prior8.map(function (t) { return t.ttr; }));
+    document.getElementById("yodleeLede").innerHTML =
+      "<b>" + open.length + "</b> Yodlee tickets are open" + (state.yNewSite ? "" : " (excluding new-site requests)") + ", <b>" + withY.length +
+      "</b> of them currently escalated with Yodlee. Tickets solved in the last 8 weeks took a median of <b>" + fmtDays(mt) +
+      "</b> from creation to final solve" + (mp != null ? " (prior 8 weeks: " + fmtDays(mp) + ")" : "") +
+      ". A stretch with Yodlee lasted a median <b>" + fmtDays(median(stLast)) + "</b> recently" +
+      (stPrior.length ? " vs " + fmtDays(median(stPrior)) + " before" : "") + ".";
+    var stats = [
+      ["Open", open.length, withY.length + " with Yodlee now"],
+      ["With Yodlee >14d", withY.filter(function (t) { return t.cur > 14; }).length, "current stretch in Escalated"],
+      ["Median days to solve", fmtDays(mt), "solved last 8 wks · n=" + last8.length],
+      ["Solved ≤15d", fmtPct(pct(last8.filter(function (t) { return t.ttr <= 15; }).length, last8.length)), "of tickets solved last 8 wks"],
+      ["Median stretch with Yodlee", fmtDays(median(stLast)), "stretches ended last 8 wks · n=" + stLast.length],
+      ["Oldest open", oldest ? fmtDays(oldest.age) : "–", oldest ? "#" + oldest.id : ""]
+    ];
+    document.getElementById("yodleeStats").innerHTML = stats.map(function (s) {
+      return '<div class="mini-stat"><div class="l">' + esc(s[0]) + '</div><div class="v">' + esc(s[1]) + '</div><div class="s">' + esc(s[2]) + "</div></div>";
+    }).join("");
+    renderYodleeChart(weeks);
+    renderYWeekTable(weeks);
+    renderYTable();
+  }
+
+  function renderYodleeChart(weeks) {
+    var svg = document.getElementById("yodleeSvg"), H2 = 260, n = weeks.length;
+    var iw = W - PADL - PADR, ih = H2 - PADT - PADB;
+    var maxV = 1; weeks.forEach(function (w) { maxV = Math.max(maxV, w.created, w.solved, w.open); });
+    var yMax = niceMax(maxV * 1.08), bw = iw / n;
+    function x(i) { return PADL + i * bw + bw / 2; }
+    function y(v) { return PADT + ih - v / yMax * ih; }
+    var out = "";
+    for (var g = 0; g <= 4; g++) {
+      var gv = yMax * g / 4, gy = y(gv);
+      out += '<line class="trend-gridline" x1="' + PADL + '" x2="' + (W - PADR) + '" y1="' + gy + '" y2="' + gy + '"/>' +
+        '<text class="trend-axis-label" x="' + (PADL - 8) + '" y="' + (gy + 3.5) + '" text-anchor="end">' + Math.round(gv) + "</text>";
+    }
+    var bar = Math.max(2, Math.min(9, bw / 2 - 2)), step = Math.max(1, Math.ceil(n / 13)), d = "";
+    weeks.forEach(function (w, i) {
+      out += '<rect x="' + (x(i) - bar - 1) + '" y="' + y(w.created) + '" width="' + bar + '" height="' + (PADT + ih - y(w.created)) + '" rx="2" fill="var(--accent)"/>';
+      out += '<rect x="' + (x(i) + 1) + '" y="' + y(w.solved) + '" width="' + bar + '" height="' + (PADT + ih - y(w.solved)) + '" rx="2" fill="var(--good)"/>';
+      d += (i ? "L" : "M") + x(i).toFixed(1) + "," + y(w.open).toFixed(1);
+      if (i % step === 0) out += '<text class="trend-axis-label" x="' + x(i) + '" y="' + (H2 - 12) + '" text-anchor="middle">' + fmtDate(w.ws) + "</text>";
+    });
+    out += '<path d="' + d + '" fill="none" stroke="var(--warning)" stroke-width="2.4" stroke-linejoin="round"/>';
+    weeks.forEach(function (w, i) {
+      out += '<rect data-yw="' + i + '" x="' + (x(i) - bw / 2) + '" y="' + PADT + '" width="' + bw + '" height="' + ih + '" fill="transparent"/>';
+    });
+    svg.innerHTML = out;
+    svg.onmousemove = function (e) {
+      var r = e.target.closest ? e.target.closest("[data-yw]") : null; if (!r) return;
+      var w = weeks[+r.getAttribute("data-yw")];
+      document.getElementById("yodleeReadout").innerHTML = "<b>Week of " + fmtDate(w.ws) + "</b> &middot; new <b>" + w.created + "</b> &middot; solved <b>" + w.solved +
+        "</b> &middot; open at week end <b>" + w.open + "</b> &middot; median days to solve <b>" + fmtDays(w.ttr) + "</b>";
+    };
+  }
+
+  function renderYWeekTable(weeks) {
+    var tb = document.querySelector("#yWeekTable tbody"), html = "";
+    var stop = state.yWeekShowAll ? 0 : Math.max(0, weeks.length - 13);
+    for (var i = weeks.length - 1; i >= stop; i--) {
+      var w = weeks[i];
+      html += "<tr><td>" + fmtDate(w.ws) + '</td><td class="num">' + w.created + '</td><td class="num">' + w.solved + '</td><td class="num">' + w.open +
+        '</td><td class="num">' + fmtDays(w.ttr) + '</td><td class="num">' + fmtDays(w.roll) + '</td><td class="num">' + fmtPct(w.in15) +
+        '</td><td class="num">' + fmtPct(w.in30) + '</td><td class="num">' + fmtDays(w.stint) + "</td></tr>";
+    }
+    tb.innerHTML = html;
+  }
+  document.getElementById("yWeekShowAll").addEventListener("click", function () {
+    state.yWeekShowAll = !state.yWeekShowAll; this.setAttribute("aria-pressed", state.yWeekShowAll);
+    this.textContent = state.yWeekShowAll ? "Show last 13 weeks" : "Show all weeks"; renderYodlee();
+  });
+  document.getElementById("ynsToggle").addEventListener("click", function () {
+    state.yNewSite = !state.yNewSite; this.setAttribute("aria-pressed", state.yNewSite); renderYodlee();
+  });
+
+  // ---- Yodlee ticket table
+  var PAGE = 25;
+  function yFiltered() {
+    var q = state.ySearch.toLowerCase().trim(), f = state.yFilter, d30 = new Date(YPULL - 30 * DAY);
+    return Y.filter(function (t) {
+      if (f === "open" && !t.isOpen) return false;
+      if (f === "withyodlee" && t.cur == null) return false;
+      if (f === "long" && !(t.cur > 14)) return false;
+      if (f === "newsite" && !(t.newSite && t.isOpen)) return false;
+      if (f === "solved30" && !(!t.isOpen && t.solvedAt >= d30)) return false;
+      if (q && (String(t.id) + " " + t.ynum + " " + t.subject + " " + t.org + " " + t.assignee).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) {
+      var k = state.ySort, va = a[k], vb = b[k];
+      if (k === "status") { va = a.cstatus; vb = b.cstatus; }
+      if (va == null) va = -Infinity; if (vb == null) vb = -Infinity;
+      if (typeof va === "string") return state.yDir * va.localeCompare(vb);
+      return state.yDir * (va - vb);
+    });
+  }
+  function renderYTable() {
+    var rows = yFiltered(), pages = Math.max(1, Math.ceil(rows.length / PAGE));
+    if (state.yPage >= pages) state.yPage = pages - 1;
+    var slice = rows.slice(state.yPage * PAGE, state.yPage * PAGE + PAGE);
+    document.querySelector("#yTable tbody").innerHTML = slice.length ? slice.map(function (t) {
+      var chips = (t.newSite ? ' <span class="chip chip-newsite">New site</span>' : "") + (t.cur > 14 ? ' <span class="chip chip-yodlee">With Yodlee ' + Math.round(t.cur) + "d</span>" : "") +
+        (t.solves > 1 ? ' <span class="chip chip-status">Solved ' + t.solves + "x</span>" : "");
+      return '<tr><td><a href="' + ZD + t.id + '" target="_blank" rel="noopener">#' + t.id + "</a>" + (t.ynum ? '<div style="font-size:11px;color:var(--ink-3)">Yodlee ' + esc(t.ynum) + "</div>" : "") + "</td>" +
+        '<td class="subject-cell">' + esc(t.subject) + chips + '<div style="font-size:11.5px;color:var(--ink-3)">' + esc(t.org) + "</div></td>" +
+        "<td>" + esc(t.assignee) + "</td>" +
+        '<td><span class="chip ' + (t.isOpen ? "chip-status" : "chip-solved") + '">' + esc(t.cstatus) + "</span>" + (!t.isOpen && t.solvedAt ? '<div style="font-size:11px;color:var(--ink-3)">' + fmtDate(t.solvedAt) + "</div>" : "") + "</td>" +
+        '<td class="num">' + fmtDays(t.age) + '</td><td class="num">' + fmtDays(t.cur) + '</td><td class="num">' + fmtDays(t.tot || null) +
+        '</td><td class="num">' + (t.isOpen ? fmtDays(t.idle) : "–") + "</td></tr>";
+    }).join("") : '<tr><td colspan="8" class="empty-state">No tickets match.</td></tr>';
+    document.querySelectorAll("#yTable thead th").forEach(function (th) {
+      var on = th.getAttribute("data-key") === state.ySort;
+      th.classList.toggle("sorted", on);
+      th.querySelector(".arrow").innerHTML = on && state.yDir > 0 ? "&#9650;" : "&#9660;";
+    });
+    var start = rows.length ? state.yPage * PAGE + 1 : 0;
+    document.getElementById("yPager").innerHTML = '<button id="yPrev"' + (state.yPage ? "" : " disabled") + '>Prev</button><span>Showing ' + start + "–" +
+      Math.min(rows.length, (state.yPage + 1) * PAGE) + " of " + rows.length + '</span><button id="yNext"' + (state.yPage < pages - 1 ? "" : " disabled") + ">Next</button>";
+  }
+  document.getElementById("yPager").addEventListener("click", function (e) {
+    if (e.target.id === "yPrev") state.yPage--; else if (e.target.id === "yNext") state.yPage++; else return;
+    renderYTable();
+  });
+  document.querySelector("#yTable thead").addEventListener("click", function (e) {
+    var th = e.target.closest("[data-key]"); if (!th) return;
+    var k = th.getAttribute("data-key");
+    if (state.ySort === k) state.yDir = -state.yDir; else { state.ySort = k; state.yDir = (k === "subject" || k === "assignee" || k === "status") ? 1 : -1; }
+    renderYTable();
+  });
+  function setYFilter(f) {
+    state.yFilter = f; state.yPage = 0;
+    document.querySelectorAll("[data-yfilter]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-yfilter") === f); });
+    renderYTable();
+  }
+  document.querySelectorAll("[data-yfilter]").forEach(function (b) { b.addEventListener("click", function () { setYFilter(b.getAttribute("data-yfilter")); }); });
+  document.getElementById("ySearch").addEventListener("input", function () { state.ySearch = this.value; state.yPage = 0; renderYTable(); });
+
+  // ================= Where to Focus =================
+  var SUGGESTIONS_STORAGE_KEY = "weeklyTrendsDashboard.completedSuggestions.v1";
+  function loadCompleted() { try { return JSON.parse(localStorage.getItem(SUGGESTIONS_STORAGE_KEY)) || {}; } catch (e) { return {}; } }
+  function saveCompleted() { try { localStorage.setItem(SUGGESTIONS_STORAGE_KEY, JSON.stringify(completed)); } catch (e) {} }
+  var completed = loadCompleted(), showCompleted = false;
+
+  function buildSuggestions() {
+    var out = [], A = computeAgg(-1);
+    // 1) origin metrics that slipped: last 4 mature weeks vs the 8 before
+    var w = LAST_MATURE;
+    for (var s = 1; s <= 3; s++) {
+      ["fcr", "onetouch", "reopen", "esc", "first", "reply", "in24"].forEach(function (k) {
+        var m = metricByKey(k), recent = [], base = [];
+        for (var i = w - 3; i <= w; i++) if (i >= 0 && A[s][i][k] != null) recent.push(A[s][i][k]);
+        for (var j = w - 11; j < w - 3; j++) if (j >= 0 && A[s][j][k] != null) base.push(A[s][j][k]);
+        if (recent.length < 3 || base.length < 4) return;
+        var r = recent.reduce(function (a, b) { return a + b; }, 0) / recent.length, b = base.reduce(function (a, c) { return a + c; }, 0) / base.length;
+        var worse = m.higher ? b - r : r - b, rel = m.fmt === fmtPct ? worse : (b ? 100 * worse / b : 0);
+        var thresh = m.fmt === fmtPct ? 3 : 25;
+        if (rel < thresh) return;
+        out.push({ key: "metric:" + ORIGINS[s - 1] + ":" + k + ":" + fmtDate(weekStart(w)), score: 40 + rel,
+          text: "<b>" + ORIGINS[s - 1] + " " + esc(m.label.toLowerCase()) + "</b> is " + (m.higher ? "down" : "up") + " to " + m.fmt(r) +
+            " over the last 4 mature weeks, from " + m.fmt(b) + " in the 8 weeks before. Check the weekly scorecard for which weeks moved.",
+          meta: "Origin trend · through week of " + fmtDate(weekStart(w)) });
+      });
+    }
+    // 2) Yodlee tickets sitting with Yodlee
+    Y.forEach(function (t) {
+      if (t.cur != null && t.cur > 14) out.push({ key: "yodlee:" + t.id, score: 20 + t.cur,
+        text: '<a href="' + ZD + t.id + '" target="_blank" rel="noopener">#' + t.id + "</a> (" + esc(t.org || t.subject) + ") has been with Yodlee <b>" + Math.round(t.cur) +
+          " days</b> in this stretch" + (t.ynum ? " (Yodlee #" + esc(t.ynum) + ")" : "") + ". Ask Yodlee for a status and an ETA." + (t.newSite ? " New-site request." : ""),
+        meta: "Yodlee · " + esc(t.assignee) + " · open " + Math.round(t.age) + " days" });
+      else if (t.isOpen && t.cur == null && t.idle != null && t.idle > 7) out.push({ key: "yodlee-idle:" + t.id, score: 10 + t.idle,
+        text: '<a href="' + ZD + t.id + '" target="_blank" rel="noopener">#' + t.id + "</a> (" + esc(t.org || t.subject) + ") is <b>" + esc(t.cstatus) +
+          "</b> and hasn't been updated in " + Math.round(t.idle) + " days.",
+        meta: "Yodlee · " + esc(t.assignee) + " · open " + Math.round(t.age) + " days" });
+    });
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+  function renderSuggestions() {
+    var all = buildSuggestions(), outstanding = all.filter(function (c) { return !completed[c.key]; });
+    document.getElementById("suggestionsCount").textContent = outstanding.length + " outstanding";
+    var html;
+    if (showCompleted) {
+      var keys = Object.keys(completed).sort(function (a, b) { return (completed[b].at || 0) - (completed[a].at || 0); });
+      html = keys.length ? keys.map(function (k) {
+        var c = completed[k];
+        return '<div class="suggestion-item"><div class="suggestion-check done">✓</div><div class="suggestion-body"><div class="suggestion-text">' + c.text +
+          '</div><div class="suggestion-meta">Completed ' + new Date(c.at).toLocaleDateString() + '</div></div><button class="suggestion-restore" data-restore="' + esc(k) + '">Restore</button></div>';
+      }).join("") : '<div class="panel-empty">Nothing marked complete yet.</div>';
+    } else {
+      html = outstanding.slice(0, 10).map(function (c) {
+        return '<div class="suggestion-item"><div class="suggestion-check" data-done="' + esc(c.key) + '" title="Mark complete">✓</div><div class="suggestion-body"><div class="suggestion-text">' +
+          c.text + '</div><div class="suggestion-meta">' + c.meta + "</div></div></div>";
+      }).join("") || '<div class="panel-empty">Nothing needs attention right now.</div>';
+    }
+    var panel = document.getElementById("suggestionsPanel");
+    panel.innerHTML = html;
+    panel.onclick = function (e) {
+      var d = e.target.closest("[data-done]"), r = e.target.closest("[data-restore]");
+      if (d) { var k = d.getAttribute("data-done"), c = all.filter(function (x) { return x.key === k; })[0]; completed[k] = { text: c.text, at: Date.now() }; }
+      else if (r) delete completed[r.getAttribute("data-restore")];
+      else return;
+      saveCompleted(); renderSuggestions();
+    };
+  }
+  document.getElementById("suggestionsViewToggle").addEventListener("click", function () {
+    showCompleted = !showCompleted; this.setAttribute("aria-pressed", showCompleted);
+    this.textContent = showCompleted ? "Show outstanding" : "Show completed"; renderSuggestions();
+  });
+
+  function renderOrigin() { renderPills(); renderKpis(); renderTrend(); renderWeekTable(); renderBacklogTable(); }
+  renderOrigin();
+  renderYodlee();
+  renderSuggestions();
+};
+</script>
+
+<script>
+(function () {
+  var started = false, loadedAt = 0, VIEWER = null, REFRESH_MS = 30 * 60 * 1000;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function showSignin(msg) { el("board").hidden = true; el("topbar").hidden = true; el("signin").hidden = false; el("signinMsg").textContent = msg || ""; }
+  function renderViewers(people) {
+    el("viewers").innerHTML = people.map(function (p) { return '<span class="viewer-dot' + (p.me ? " me" : "") + '" title="' + esc(p.name + (p.me ? " (you)" : "")) + '">' + esc(p.initials) + "</span>"; }).join("");
+  }
+  function project(j) { return j; }
+  function load() {
+    return BQEBoard.api("tr-board").then(function (j) {
+      loadedAt = Date.now();
+      if (started) { location.reload(); return; }
+      started = true; window.startTrends(project(j));
+    }).catch(function (e) { if (!started) showSignin("Could not load the board (" + e.message + ")."); });
+  }
+  el("signInBtn").addEventListener("click", function () { el("signinMsg").textContent = ""; BQEBoard.signIn().catch(function (e) { showSignin(e.message); }); });
+  el("signOutBtn").addEventListener("click", function () { BQEBoard.signOut(); });
+  el("themeBtn").addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var next = cur === "dark" ? "light" : "dark"; document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("weeklyTrends.theme", next); } catch (e) {}
+  });
+  try { var th = localStorage.getItem("weeklyTrends.theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && VIEWER && Date.now() - loadedAt > REFRESH_MS) load(); });
+  BQEBoard.start({
+    board: "weekly-trends",
+    onSignIn: showSignin,
+    onReady: function (v) {
+      VIEWER = v; el("signin").hidden = true; el("board").hidden = false; el("topbar").hidden = false;
+      el("viewerName").innerHTML = "Viewing: <b>" + esc(v.name) + "</b>";
+      BQEBoard.presence(renderViewers);
+      load();
+    }
+  });
+})();
+</script>
+</div>
+</body>
+</html>
